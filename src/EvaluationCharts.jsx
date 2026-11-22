@@ -95,25 +95,25 @@ const generateFallbackScatter = () => {
 
 const DEFAULT_EVAL_DATA = {
   metrics: {
-    mean_r2: 0.9473,
-    rmse: 1.0991,
-    mae: 0.0463,
+    mean_r2: 0.9728,
+    rmse: 0.1658,
+    mae: 0.0910,
   },
   targets_info: [
-    { name: 'BB/U (WAZ)', key: 'Z-score BB/U', r2: 0.987, color: '#4a90e2' },
-    { name: 'TB/U (HAZ)', key: 'Z-score TB/U', r2: 0.993, color: '#38b2ac' },
-    { name: 'BB/TB (WHZ)', key: 'Z-score BB/TB', r2: 0.862, color: '#ed8936' },
+    { name: 'BB/U (WAZ)', key: 'Z-score BB/U', r2: 0.964, color: '#4a90e2' },
+    { name: 'TB/U (HAZ)', key: 'Z-score TB/U', r2: 0.975, color: '#38b2ac' },
+    { name: 'BB/TB (WHZ)', key: 'Z-score BB/TB', r2: 0.979, color: '#ed8936' },
   ],
   scatter: generateFallbackScatter(),
   feature_importance: {
     features: ['Jenis Kelamin (jk)', 'Berat Badan (bb)', 'Tinggi Badan (tb)', 'Umur Bulan (umur)'],
-    importances: [0.0374, 0.1926, 0.3623, 0.4078],
+    importances: [0.0271, 0.3166, 0.3189, 0.3374],
     colors: ['#718096', '#1d70b8', '#102a43', '#0e7490'],
   },
   outlier_distribution: {
     total: 40071,
-    categories: ['Data Normal\n(|Z| ≤ 3.0)', 'Kasus Ekstrem\n(3 < |Z| ≤ 5)', 'Outlier Anomali\n(|Z| > 5.0)'],
-    counts: [34650, 5159, 262],
+    categories: ['Data Normal\n(|Z| ≤ 3.0)', 'Kasus Ekstrem\n(3 < |Z| ≤ 5)', 'Anomali Tersaring\n(|Z|>5 / Fisik)'],
+    counts: [34649, 5159, 263],
     colors: ['#0f766e', '#d97706', '#b91c1c'],
   },
   chart_image: null,
