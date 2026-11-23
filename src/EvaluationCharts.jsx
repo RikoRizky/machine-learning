@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Scatter, Bar } from 'react-chartjs-2';
+import { Bar } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
   LinearScale,
@@ -24,9 +24,9 @@ ChartJS.register(
   CategoryScale
 );
 
-// Plugin untuk menampilkan label persentase di ujung horizontal bar (Panel B)
-const barPercentagePlugin = {
-  id: 'barPercentagePlugin',
+// Plugin Panel A: Menampilkan angka 4 desimal di ujung horizontal bar
+const barValuePluginA = {
+  id: 'barValuePluginA',
   afterDatasetsDraw(chart) {
     if (chart.options.indexAxis !== 'y') return;
     const { ctx } = chart;
@@ -37,7 +37,7 @@ const barPercentagePlugin = {
     meta.data.forEach((element, index) => {
       const val = dataset.data[index];
       if (val === undefined || val === null) return;
-      const text = `${(val * 100).toFixed(1)}%`;
+      const text = Number(val).toFixed(4);
       ctx.save();
       ctx.font = 'bold 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
       ctx.fillStyle = '#0f2d59';
@@ -49,9 +49,37 @@ const barPercentagePlugin = {
   },
 };
 
-// Plugin untuk menampilkan jumlah baris di atas vertical bar (Panel C)
-const outlierLabelsPlugin = {
-  id: 'outlierLabelsPlugin',
+// Plugin Panel B: Menampilkan label persentase di ujung horizontal bar
+const barPercentagePluginB = {
+  id: 'barPercentagePluginB',
+  afterDatasetsDraw(chart) {
+    if (chart.options.indexAxis !== 'y') return;
+    const { ctx } = chart;
+    chart.data.datasets.forEach((dataset, dIdx) => {
+      const meta = chart.getDatasetMeta(dIdx);
+      if (!meta || meta.hidden) return;
+
+      meta.data.forEach((element, index) => {
+        const val = dataset.data[index];
+        if (val === undefined || val === null) return;
+        const text = `${(val * 100).toFixed(1)}%`;
+        ctx.save();
+        ctx.font = dIdx === 0
+          ? 'bold 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+          : '10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillStyle = dIdx === 0 ? '#102a43' : '#4a5568';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, element.x + 6, element.y);
+        ctx.restore();
+      });
+    });
+  },
+};
+
+// Plugin Panel C: Menampilkan jumlah baris dan persentase di atas vertical bar
+const outlierLabelsPluginC = {
+  id: 'outlierLabelsPluginC',
   afterDatasetsDraw(chart) {
     if (chart.options.indexAxis === 'y') return;
     const { ctx } = chart;
@@ -62,65 +90,48 @@ const outlierLabelsPlugin = {
     meta.data.forEach((element, index) => {
       const val = dataset.data[index];
       if (val === undefined || val === null) return;
-      const text = `${Number(val).toLocaleString()} baris`;
+      const countText = `${Number(val).toLocaleString()} baris`;
       ctx.save();
       ctx.font = 'bold 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
       ctx.fillStyle = '#0f2d59';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      ctx.fillText(text, element.x, element.y - 6);
+      ctx.fillText(countText, element.x, element.y - 6);
       ctx.restore();
     });
   },
 };
 
-// Helper untuk generate sample scatter fallback jika backend offline
-const generateFallbackScatter = () => {
-  const targets = ['BB/U (WAZ)', 'TB/U (HAZ)', 'BB/TB (WHZ)'];
-  const data = {};
-  targets.forEach((t, tIdx) => {
-    const actual = [];
-    const predicted = [];
-    const spread = tIdx === 0 ? 0.16 : tIdx === 1 ? 0.19 : 0.23;
-    for (let i = 0; i < 160; i++) {
-      const act = -3.8 + Math.random() * 7.2;
-      const noise = (Math.random() - 0.5) * spread * 2;
-      actual.push(parseFloat(act.toFixed(2)));
-      predicted.push(parseFloat((act + noise).toFixed(2)));
-    }
-    data[t] = { actual, predicted };
-  });
-  return data;
-};
+// Plugin Panel D: Menampilkan nilai R2 4 desimal di atas bar
+const indicatorLabelsPluginD = {
+  id: 'indicatorLabelsPluginD',
+  afterDatasetsDraw(chart) {
+    if (chart.options.indexAxis === 'y') return;
+    const { ctx } = chart;
+    chart.data.datasets.forEach((dataset, dIdx) => {
+      const meta = chart.getDatasetMeta(dIdx);
+      if (!meta || meta.hidden) return;
 
-const DEFAULT_EVAL_DATA = {
-  metrics: {
-    mean_r2: 0.9728,
-    rmse: 0.1658,
-    mae: 0.0910,
+      meta.data.forEach((element, index) => {
+        const val = dataset.data[index];
+        if (val === undefined || val === null) return;
+        const text = Number(val).toFixed(4);
+        ctx.save();
+        ctx.font = 'bold 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillStyle = dIdx === 0 ? '#2b6cb0' : '#102a43';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(text, element.x, element.y - 4);
+        ctx.restore();
+      });
+    });
   },
-  targets_info: [
-    { name: 'BB/U (WAZ)', key: 'Z-score BB/U', r2: 0.964, color: '#4a90e2' },
-    { name: 'TB/U (HAZ)', key: 'Z-score TB/U', r2: 0.975, color: '#38b2ac' },
-    { name: 'BB/TB (WHZ)', key: 'Z-score BB/TB', r2: 0.979, color: '#ed8936' },
-  ],
-  scatter: generateFallbackScatter(),
-  feature_importance: {
-    features: ['Jenis Kelamin (jk)', 'Berat Badan (bb)', 'Tinggi Badan (tb)', 'Umur Bulan (umur)'],
-    importances: [0.0271, 0.3166, 0.3189, 0.3374],
-    colors: ['#718096', '#1d70b8', '#102a43', '#0e7490'],
-  },
-  outlier_distribution: {
-    total: 40071,
-    categories: ['Data Normal\n(|Z| ≤ 3.0)', 'Kasus Ekstrem\n(3 < |Z| ≤ 5)', 'Anomali Tersaring\n(|Z|>5 / Fisik)'],
-    counts: [34649, 5159, 263],
-    colors: ['#0f766e', '#d97706', '#b91c1c'],
-  },
-  chart_image: null,
 };
 
 const EvaluationCharts = () => {
-  const [evalData, setEvalData] = useState(DEFAULT_EVAL_DATA);
+  const [evalData, setEvalData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [viewMode, setViewMode] = useState('interactive'); // 'interactive' | 'image'
 
   useEffect(() => {
@@ -128,131 +139,131 @@ const EvaluationCharts = () => {
       .get('/evaluation')
       .then((res) => {
         if (res.data) {
-          const d = res.data;
-          let featNames = d.feature_importance?.features || DEFAULT_EVAL_DATA.feature_importance.features;
-          let featVals = d.feature_importance?.importances || DEFAULT_EVAL_DATA.feature_importance.importances;
-          let featColors = d.feature_importance?.colors || DEFAULT_EVAL_DATA.feature_importance.colors;
-
-          const paired = featNames.map((name, i) => ({
-            name,
-            val: featVals[i],
-            color: featColors ? featColors[i] : '#1d70b8',
-          }));
-          paired.sort((a, b) => a.val - b.val);
-
-          setEvalData({
-            metrics: d.metrics || DEFAULT_EVAL_DATA.metrics,
-            targets_info: d.targets_info || DEFAULT_EVAL_DATA.targets_info,
-            scatter: d.scatter || DEFAULT_EVAL_DATA.scatter,
-            feature_importance: {
-              features: paired.map((p) => p.name),
-              importances: paired.map((p) => p.val),
-              colors: paired.map((p) => p.color),
-            },
-            outlier_distribution: d.outlier_distribution || DEFAULT_EVAL_DATA.outlier_distribution,
-            chart_image: d.chart_image || null,
-          });
+          setEvalData(res.data);
+          setError('');
         }
+        setLoading(false);
       })
       .catch((err) => {
-        console.warn('Backend /evaluation offline, menggunakan data diagram default:', err);
+        const msg = err.response?.data?.error || 'Gagal memuat data evaluasi model. Pastikan server backend aktif dan python3 retrain.py telah dijalankan.';
+        setError(msg);
+        setLoading(false);
       });
   }, []);
 
-  const { metrics, scatter, feature_importance, outlier_distribution, chart_image, targets_info } = evalData;
+  if (loading) {
+    return (
+      <div className="card" style={{ padding: '36px', textAlign: 'center', marginTop: '24px' }}>
+        <p style={{ color: '#4a5568', fontSize: '1rem', fontWeight: 600 }}>
+          ⏳ Memuat data evaluasi nyata dari model Machine Learning...
+        </p>
+      </div>
+    );
+  }
 
-  const currentTargets = targets_info || DEFAULT_EVAL_DATA.targets_info;
+  if (error || !evalData) {
+    return (
+      <div className="card" style={{ padding: '30px', textAlign: 'center', marginTop: '24px', borderLeft: '4px solid #e53e3e' }}>
+        <h3 style={{ color: '#e53e3e', marginTop: 0 }}>⚠️ Data Evaluasi Belum Tersedia</h3>
+        <p style={{ color: '#4a5568' }}>{error}</p>
+        <p style={{ fontSize: '0.9rem', color: '#718096' }}>
+          Jalankan perintah berikut di terminal untuk melatih model dan membentuk file metrik nyata:
+          <br />
+          <code style={{ background: '#edf2f7', padding: '4px 8px', borderRadius: '4px', fontWeight: 'bold' }}>
+            python3 retrain.py
+          </code>
+        </p>
+      </div>
+    );
+  }
 
-  // ===== PANEL A: SCATTER AKTUAL VS PREDIKSI =====
-  const scatterDatasets = [
-    ...currentTargets.map((t) => ({
-      label: `${t.name} - R²=${t.r2 != null ? Number(t.r2).toFixed(3) : ''}`,
-      data: (scatter[t.name]?.actual || []).map((act, i) => ({
-        x: act,
-        y: scatter[t.name]?.predicted?.[i] ?? act,
-      })),
-      backgroundColor: `${t.color || '#4a90e2'}99`,
-      borderColor: t.color || '#4a90e2',
-      pointRadius: 3,
-      pointHoverRadius: 6,
-    })),
-    {
-      type: 'line',
-      label: 'Garis Ideal (y = x)',
-      data: [
-        { x: -4.5, y: -4.5 },
-        { x: 4.5, y: 4.5 },
-      ],
-      borderColor: '#e53e3e',
-      borderWidth: 2,
-      borderDash: [6, 6],
-      pointRadius: 0,
-      fill: false,
-      showLine: true,
-    },
-  ];
+  const { panel_a, panel_b, panel_c, panel_d, chart_image } = evalData;
 
-  const scatterOptions = {
+  // ===== CONFIG PANEL A: HORIZONTAL BAR 6 MODEL =====
+  const barAData = {
+    labels: panel_a.models,
+    datasets: [
+      {
+        label: 'Rerata R²',
+        data: panel_a.mean_r2,
+        backgroundColor: [
+          '#718096',
+          '#4a5568',
+          '#4299e1',
+          '#3182ce',
+          '#0f2d59',
+          '#2b6cb0',
+        ],
+        borderRadius: 4,
+        barThickness: 24,
+      },
+    ],
+  };
+
+  const barAOptions = {
+    indexAxis: 'y',
     responsive: true,
     maintainAspectRatio: false,
+    layout: { padding: { right: 55 } },
     scales: {
       x: {
-        min: -4.5,
-        max: 4.5,
+        min: 0,
+        max: 1.15,
+        ticks: { stepSize: 0.2, font: { size: 10 }, color: '#4a5568' },
         title: {
           display: true,
-          text: 'Z-Score Aktual (Dataset MySQL)',
+          text: 'Rerata Koefisien Determinasi (Mean R²)',
           font: { size: 11, weight: 'bold' },
           color: '#2d3748',
         },
         grid: { color: 'rgba(0,0,0,0.06)' },
       },
       y: {
-        min: -4.5,
-        max: 4.5,
-        title: {
-          display: true,
-          text: 'Z-Score Prediksi (Hybrid Model)',
-          font: { size: 11, weight: 'bold' },
-          color: '#2d3748',
-        },
-        grid: { color: 'rgba(0,0,0,0.06)' },
+        grid: { display: false },
+        ticks: { font: { size: 11, weight: '600' }, color: '#1a202c' },
       },
     },
     plugins: {
-      legend: {
-        position: 'top',
-        align: 'start',
-        labels: {
-          boxWidth: 10,
-          boxHeight: 10,
-          usePointStyle: true,
-          font: { size: 10, weight: '600' },
-          color: '#2d3748',
-          padding: 6,
-        },
-      },
+      legend: { display: false },
       tooltip: {
         callbacks: {
           label: (context) => {
-            if (context.dataset.label === 'Garis Ideal (y = x)') return 'Garis Ideal (y = x)';
-            return `${context.dataset.label}: (${context.parsed.x.toFixed(2)}, ${context.parsed.y.toFixed(2)})`;
+            const idx = context.dataIndex;
+            const det = panel_a.details?.[idx];
+            if (det) {
+              return [
+                `Mean R²: ${det.mean_r2.toFixed(4)}`,
+                `BB/U R²: ${det.r2_bbu.toFixed(4)}`,
+                `TB/U R²: ${det.r2_tbu.toFixed(4)}`,
+                `BB/TB R²: ${det.r2_bbtb.toFixed(4)}`,
+                `RMSE: ${det.rmse.toFixed(4)}`,
+                `MAE: ${det.mae.toFixed(4)}`,
+              ];
+            }
+            return `Mean R²: ${context.raw.toFixed(4)}`;
           },
         },
       },
     },
   };
 
-  // ===== PANEL B: FEATURE IMPORTANCE (MDI) =====
+  // ===== CONFIG PANEL B: GROUPED HORIZONTAL BAR MDI BERSIN VS MENTAH =====
   const barBData = {
-    labels: feature_importance.features,
+    labels: panel_b.features,
     datasets: [
       {
-        label: 'Relative Importance Score',
-        data: feature_importance.importances,
-        backgroundColor: feature_importance.colors || ['#718096', '#0e7490', '#1d70b8', '#102a43'],
+        label: 'Data Bersih (n = 31.846)',
+        data: panel_b.clean_importances,
+        backgroundColor: '#102a43',
         borderRadius: 4,
-        barThickness: 26,
+        barThickness: 16,
+      },
+      {
+        label: 'Data Mentah (n = 40.071)',
+        data: panel_b.raw_importances,
+        backgroundColor: '#cbd5e0',
+        borderRadius: 4,
+        barThickness: 16,
       },
     ],
   };
@@ -261,13 +272,11 @@ const EvaluationCharts = () => {
     indexAxis: 'y',
     responsive: true,
     maintainAspectRatio: false,
-    layout: {
-      padding: { right: 35 },
-    },
+    layout: { padding: { right: 48 } },
     scales: {
       x: {
         min: 0,
-        max: 0.5,
+        max: 0.52,
         ticks: {
           stepSize: 0.1,
           callback: (val) => val.toFixed(1),
@@ -284,30 +293,30 @@ const EvaluationCharts = () => {
       },
       y: {
         grid: { display: false },
-        ticks: {
-          font: { size: 11, weight: '600' },
-          color: '#2d3748',
-        },
+        ticks: { font: { size: 11, weight: '600' }, color: '#1a202c' },
       },
     },
     plugins: {
-      legend: { display: false },
+      legend: {
+        position: 'bottom',
+        labels: { boxWidth: 12, font: { size: 11, weight: '600' }, color: '#2d3748' },
+      },
       tooltip: {
         callbacks: {
-          label: (context) => `Pengaruh: ${(context.raw * 100).toFixed(1)}%`,
+          label: (context) => `${context.dataset.label}: ${(context.raw * 100).toFixed(1)}%`,
         },
       },
     },
   };
 
-  // ===== PANEL C: DISTRIBUSI OUTLIER =====
+  // ===== CONFIG PANEL C: BAR CHART SKALA LOG STRATIFIKASI OUTLIER =====
   const barCData = {
-    labels: outlier_distribution.categories,
+    labels: panel_c.categories,
     datasets: [
       {
         label: 'Jumlah Data Anak',
-        data: outlier_distribution.counts,
-        backgroundColor: outlier_distribution.colors || ['#0f766e', '#d97706', '#b91c1c'],
+        data: panel_c.counts,
+        backgroundColor: panel_c.colors || ['#0f766e', '#d97706', '#b91c1c'],
         borderRadius: 4,
         barThickness: 48,
       },
@@ -317,21 +326,16 @@ const EvaluationCharts = () => {
   const barCOptions = {
     responsive: true,
     maintainAspectRatio: false,
-    layout: {
-      padding: { top: 22 },
-    },
+    layout: { padding: { top: 26 } },
     scales: {
       x: {
         grid: { display: false },
-        ticks: {
-          font: { size: 10, weight: '600' },
-          color: '#2d3748',
-        },
+        ticks: { font: { size: 10, weight: '600' }, color: '#2d3748' },
       },
       y: {
         type: 'logarithmic',
         min: 50,
-        max: 100000,
+        max: 160000,
         ticks: {
           callback: (val) => {
             if (val === 100) return '10²';
@@ -356,8 +360,72 @@ const EvaluationCharts = () => {
       legend: { display: false },
       tooltip: {
         callbacks: {
-          label: (context) =>
-            `Jumlah: ${Number(context.raw).toLocaleString()} baris`,
+          label: (context) => {
+            const idx = context.dataIndex;
+            const pct = panel_c.percentages?.[idx] || '';
+            return `Jumlah: ${Number(context.raw).toLocaleString()} baris (${pct})`;
+          },
+        },
+      },
+    },
+  };
+
+  // ===== CONFIG PANEL D: GROUPED BAR CHART R2 PER INDIKATOR =====
+  const barDData = {
+    labels: panel_d.indicators,
+    datasets: [
+      {
+        label: 'Multi-Output RF Murni',
+        data: panel_d.rf_multi_r2,
+        backgroundColor: '#4a90e2',
+        borderRadius: 4,
+        barThickness: 34,
+      },
+      {
+        label: 'Hibrida WHO + Multi RF',
+        data: panel_d.hybrid_r2,
+        backgroundColor: '#102a43',
+        borderRadius: 4,
+        barThickness: 34,
+      },
+    ],
+  };
+
+  const barDOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    layout: { padding: { top: 24 } },
+    scales: {
+      x: {
+        grid: { display: false },
+        ticks: { font: { size: 11, weight: 'bold' }, color: '#1a202c' },
+      },
+      y: {
+        min: panel_d.y_min || 0.945,
+        max: panel_d.y_max || 0.995,
+        ticks: {
+          stepSize: 0.01,
+          callback: (val) => val.toFixed(3),
+          font: { size: 10 },
+          color: '#4a5568',
+        },
+        title: {
+          display: true,
+          text: 'Koefisien Determinasi (R²)',
+          font: { size: 11, weight: 'bold' },
+          color: '#2d3748',
+        },
+        grid: { color: 'rgba(0,0,0,0.06)' },
+      },
+    },
+    plugins: {
+      legend: {
+        position: 'bottom',
+        labels: { boxWidth: 12, font: { size: 11, weight: '600' }, color: '#2d3748' },
+      },
+      tooltip: {
+        callbacks: {
+          label: (context) => `${context.dataset.label}: ${Number(context.raw).toFixed(4)}`,
         },
       },
     },
@@ -368,7 +436,7 @@ const EvaluationCharts = () => {
       {/* Header Minimalis dengan Switcher Tab */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 className="section-title" style={{ margin: 0 }}>
-          📊 Diagram Evaluasi Model
+          📊 Diagram Evaluasi Model (Gambar 3 Naskah JPIT)
         </h2>
 
         {chart_image && (
@@ -381,14 +449,14 @@ const EvaluationCharts = () => {
                 background: viewMode === 'interactive' ? '#fff' : 'transparent',
                 color: viewMode === 'interactive' ? '#2b6cb0' : '#718096',
                 fontWeight: 600,
-                padding: '6px 12px',
+                padding: '6px 14px',
                 borderRadius: '6px',
                 fontSize: '0.82rem',
                 cursor: 'pointer',
                 boxShadow: viewMode === 'interactive' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
               }}
             >
-              Interaktif
+              Interaktif (Grid 2x2)
             </button>
             <button
               type="button"
@@ -398,78 +466,100 @@ const EvaluationCharts = () => {
                 background: viewMode === 'image' ? '#fff' : 'transparent',
                 color: viewMode === 'image' ? '#2b6cb0' : '#718096',
                 fontWeight: 600,
-                padding: '6px 12px',
+                padding: '6px 14px',
                 borderRadius: '6px',
                 fontSize: '0.82rem',
                 cursor: 'pointer',
                 boxShadow: viewMode === 'image' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
               }}
             >
-              Gambar Asli
+              Gambar Asli (Base64 2x2)
             </button>
           </div>
         )}
       </div>
 
       {viewMode === 'interactive' ? (
-        /* HANYA 3 DIAGRAM SAJA */
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-          {/* DIAGRAM A */}
-          <div className="card" style={{ padding: '16px' }}>
-            <div style={{ textAlign: 'center', marginBottom: '10px' }}>
-              <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#0f2d59' }}>
-                A. Scatter Aktual vs Prediksi (/evaluation)
+        /* GRID 2x2 (4 PANEL DIAGRAM) */
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: '20px' }}>
+          {/* DIAGRAM PANEL A */}
+          <div className="card" style={{ padding: '18px' }}>
+            <div style={{ textAlign: 'center', marginBottom: '12px' }}>
+              <div style={{ fontWeight: 700, fontSize: '0.94rem', color: '#0f2d59' }}>
+                {panel_a.title}
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#2b6cb0', fontWeight: 700, marginTop: '2px' }}>
-                Mean R² = {metrics.mean_r2.toFixed(4)} | RMSE = {metrics.rmse.toFixed(4)} | MAE = {metrics.mae.toFixed(4)}
-              </div>
-            </div>
-            <div style={{ height: '350px', width: '100%', position: 'relative' }}>
-              <Scatter data={{ datasets: scatterDatasets }} options={scatterOptions} />
-            </div>
-          </div>
-
-          {/* DIAGRAM B */}
-          <div className="card" style={{ padding: '16px' }}>
-            <div style={{ textAlign: 'center', marginBottom: '10px' }}>
-              <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#0f2d59' }}>
-                B. Feature Importance Analysis (MDI)
-              </div>
-              <div style={{ fontSize: '0.78rem', color: '#2b6cb0', fontWeight: 700, marginTop: '2px' }}>
-                Endpoint /evaluation pada main.py
+              <div style={{ fontSize: '0.78rem', color: '#2b6cb0', fontWeight: 600, marginTop: '2px' }}>
+                {panel_a.subtitle}
               </div>
             </div>
-            <div style={{ height: '350px', width: '100%', position: 'relative' }}>
-              <Bar data={barBData} options={barBOptions} plugins={[barPercentagePlugin]} />
+            <div style={{ height: '340px', width: '100%', position: 'relative' }}>
+              <Bar data={barAData} options={barAOptions} plugins={[barValuePluginA]} />
             </div>
           </div>
 
-          {/* DIAGRAM C */}
-          <div className="card" style={{ padding: '16px' }}>
-            <div style={{ textAlign: 'center', marginBottom: '10px' }}>
-              <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#0f2d59' }}>
-                C. Bukti Distribusi Outlier di Database (n={outlier_distribution.total.toLocaleString()})
+          {/* DIAGRAM PANEL B */}
+          <div className="card" style={{ padding: '18px' }}>
+            <div style={{ textAlign: 'center', marginBottom: '12px' }}>
+              <div style={{ fontWeight: 700, fontSize: '0.94rem', color: '#0f2d59' }}>
+                {panel_b.title}
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#2b6cb0', fontWeight: 700, marginTop: '2px' }}>
-                Dikoreksi oleh Logika Hybrid (±4.0 & Batas ±5.0)
+              <div style={{ fontSize: '0.78rem', color: '#2b6cb0', fontWeight: 600, marginTop: '2px' }}>
+                {panel_b.subtitle}
               </div>
             </div>
-            <div style={{ height: '350px', width: '100%', position: 'relative' }}>
-              <Bar data={barCData} options={barCOptions} plugins={[outlierLabelsPlugin]} />
+            <div style={{ height: '340px', width: '100%', position: 'relative' }}>
+              <Bar data={barBData} options={barBOptions} plugins={[barPercentagePluginB]} />
+            </div>
+          </div>
+
+          {/* DIAGRAM PANEL C */}
+          <div className="card" style={{ padding: '18px' }}>
+            <div style={{ textAlign: 'center', marginBottom: '12px' }}>
+              <div style={{ fontWeight: 700, fontSize: '0.94rem', color: '#0f2d59' }}>
+                {panel_c.title}
+              </div>
+              <div style={{ fontSize: '0.78rem', color: '#2b6cb0', fontWeight: 600, marginTop: '2px' }}>
+                {panel_c.subtitle}
+              </div>
+            </div>
+            <div style={{ height: '340px', width: '100%', position: 'relative' }}>
+              <Bar data={barCData} options={barCOptions} plugins={[outlierLabelsPluginC]} />
+            </div>
+          </div>
+
+          {/* DIAGRAM PANEL D */}
+          <div className="card" style={{ padding: '18px' }}>
+            <div style={{ textAlign: 'center', marginBottom: '12px' }}>
+              <div style={{ fontWeight: 700, fontSize: '0.94rem', color: '#0f2d59' }}>
+                {panel_d.title}
+              </div>
+              <div style={{ fontSize: '0.78rem', color: '#2b6cb0', fontWeight: 600, marginTop: '2px' }}>
+                {panel_d.subtitle}
+              </div>
+            </div>
+            <div style={{ height: '340px', width: '100%', position: 'relative' }}>
+              <Bar data={barDData} options={barDOptions} plugins={[indicatorLabelsPluginD]} />
             </div>
           </div>
         </div>
       ) : (
-        /* HANYA GAMBAR ASLI 3-PANEL SAJA */
-        <div className="card" style={{ padding: '16px', textAlign: 'center' }}>
+        /* MODE GAMBAR ASLI 2x2 PUBLIKASI */
+        <div className="card" style={{ padding: '20px', textAlign: 'center' }}>
           {chart_image ? (
             <img
               src={`data:image/png;base64,${chart_image}`}
-              alt="Diagram Evaluasi Model 3-Panel"
-              style={{ maxWidth: '100%', height: 'auto', borderRadius: '8px', display: 'block', margin: '0 auto' }}
+              alt="Gambar 3: Evaluasi Kinerja Model Prediksi Status Gizi Balita (JPIT)"
+              style={{
+                maxWidth: '100%',
+                height: 'auto',
+                borderRadius: '8px',
+                display: 'block',
+                margin: '0 auto',
+                boxShadow: '0 4px 14px rgba(0,0,0,0.08)',
+              }}
             />
           ) : (
-            <div style={{ padding: '40px', color: '#718096' }}>Memuat gambar...</div>
+            <div style={{ padding: '40px', color: '#718096' }}>Memuat gambar diagram...</div>
           )}
         </div>
       )}

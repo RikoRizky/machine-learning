@@ -1,0 +1,188 @@
+{
+  "panel_a": {
+    "title": "A. Perbandingan Rerata R² Uji Terpisah (n = 7.962)",
+    "subtitle": "Evaluasi 6 Model Prediksi Status Gizi Balita",
+    "models": [
+      "Regresi Linier",
+      "Polinomial (d=2)",
+      "Decision Tree",
+      "Multi-Output RF",
+      "Hibrida WHO+RF",
+      "Single-Output RF"
+    ],
+    "mean_r2": [
+      0.8027,
+      0.9257,
+      0.9392,
+      0.968,
+      0.9725,
+      0.9758
+    ],
+    "details": [
+      {
+        "model": "Regresi Linier",
+        "mean_r2": 0.8027,
+        "r2_bbu": 0.8252,
+        "r2_tbu": 0.6683,
+        "r2_bbtb": 0.9148,
+        "rmse": 0.4699,
+        "mae": 0.3001
+      },
+      {
+        "model": "Polinomial (d=2)",
+        "mean_r2": 0.9257,
+        "r2_bbu": 0.9182,
+        "r2_tbu": 0.8908,
+        "r2_bbtb": 0.968,
+        "rmse": 0.2836,
+        "mae": 0.1712
+      },
+      {
+        "model": "Decision Tree",
+        "mean_r2": 0.9392,
+        "r2_bbu": 0.9363,
+        "r2_tbu": 0.9287,
+        "r2_bbtb": 0.9526,
+        "rmse": 0.2533,
+        "mae": 0.1392
+      },
+      {
+        "model": "Multi-Output RF",
+        "mean_r2": 0.968,
+        "r2_bbu": 0.9632,
+        "r2_tbu": 0.9617,
+        "r2_bbtb": 0.979,
+        "rmse": 0.1833,
+        "mae": 0.0994
+      },
+      {
+        "model": "Hibrida WHO+RF",
+        "mean_r2": 0.9725,
+        "r2_bbu": 0.9636,
+        "r2_tbu": 0.975,
+        "r2_bbtb": 0.979,
+        "rmse": 0.1664,
+        "mae": 0.0917
+      },
+      {
+        "model": "Single-Output RF",
+        "mean_r2": 0.9758,
+        "r2_bbu": 0.9697,
+        "r2_tbu": 0.9709,
+        "r2_bbtb": 0.9867,
+        "rmse": 0.159,
+        "mae": 0.0818
+      }
+    ]
+  },
+  "panel_b": {
+    "title": "B. Bobot Kepentingan Fitur MDI (Gini)",
+    "subtitle": "Data Bersih (n = 31.846) vs. Data Mentah (n = 40.071)",
+    "features": [
+      "Umur (bln)",
+      "Tinggi (cm)",
+      "Berat (kg)",
+      "Jenis Kelamin"
+    ],
+    "clean_importances": [
+      0.3374,
+      0.3189,
+      0.3166,
+      0.0271
+    ],
+    "clean_percentages": [
+      "33.7%",
+      "31.9%",
+      "31.7%",
+      "2.7%"
+    ],
+    "raw_importances": [
+      0.4078,
+      0.3623,
+      0.1926,
+      0.0374
+    ],
+    "raw_percentages": [
+      "40.8%",
+      "36.2%",
+      "19.3%",
+      "3.7%"
+    ],
+    "permutation_importance": {
+      "features": [
+        "Umur (bln)",
+        "Tinggi (cm)",
+        "Berat (kg)",
+        "Jenis Kelamin"
+      ],
+      "mean": [
+        3.9996,
+        3.4949,
+        4.3593,
+        0.0634
+      ],
+      "std": [
+        0.0214,
+        0.0197,
+        0.0144,
+        0.0006
+      ]
+    }
+  },
+  "panel_c": {
+    "title": "C. Stratifikasi & Penyaringan Anomali (n = 40.071)",
+    "subtitle": "Filter Dua Lapis (Tersaring 263 Baris / 0,66%)",
+    "total": 40071,
+    "categories": [
+      "Data Normal (|Z| ≤ 3,0)",
+      "Kasus Ekstrem (3,0 < |Z| ≤ 5,0)",
+      "Anomali Tersaring (|Z| > 5,0 / Fisik)"
+    ],
+    "counts": [
+      34649,
+      5159,
+      263
+    ],
+    "percentages": [
+      "86.5%",
+      "12.9%",
+      "0.7%"
+    ],
+    "labels": [
+      "34,649 baris",
+      "5,159 baris",
+      "263 baris"
+    ],
+    "colors": [
+      "#0f766e",
+      "#d97706",
+      "#b91c1c"
+    ]
+  },
+  "panel_d": {
+    "title": "D. Perbandingan R² per Indikator pada Data Uji (n = 7.962)",
+    "subtitle": "Multi-Output RF Murni vs. Hibrida WHO + Multi-Output RF",
+    "indicators": [
+      "BB/U (WAZ)",
+      "TB/U (HAZ)",
+      "BB/TB (WHZ)"
+    ],
+    "rf_multi_r2": [
+      0.9632,
+      0.9617,
+      0.979
+    ],
+    "hybrid_r2": [
+      0.9636,
+      0.975,
+      0.979
+    ],
+    "y_min": 0.945,
+    "y_max": 0.995
+  },
+  "metrics": {
+    "mean_r2": 0.9725,
+    "rmse": 0.1664,
+    "mae": 0.0917
+  }
+}

@@ -10,6 +10,8 @@ const ResultDisplay = ({ result }) => {
   } = result;
 
   const getStatusClass = (status) => {
+    if (!status) return '';
+    if (status.includes('Verifikasi')) return 'status-warning';
     if (status.includes('Normal') || status.includes('Baik')) return 'status-normal';
     if (status.includes('Risiko') || status.includes('Lebih')) return 'status-warning';
     if (status.includes('Kurang') || status.includes('Pendek') || status.includes('Stunting')) return 'status-danger';
@@ -20,6 +22,8 @@ const ResultDisplay = ({ result }) => {
   };
 
   const getIcon = (status) => {
+    if (!status) return 'ℹ️';
+    if (status.includes('Verifikasi')) return '⚠️';
     if (status.includes('Normal') || status.includes('Baik')) return '✅';
     if (status.includes('Risiko') || status.includes('Lebih')) return '⚠️';
     if (status.includes('Kurang') || status.includes('Pendek') || status.includes('Stunting')) return '🔴';

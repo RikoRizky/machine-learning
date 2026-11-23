@@ -12,6 +12,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import io
 import base64
+import json
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -395,9 +396,14 @@ def predict():
     z_bbtb = float(np.clip(raw_z_bbtb, -5.0, 5.0))
 
     # ---- 5. Status Gizi & Saran Klinis ----
-    status_bbu = cek_status_bbu(z_bbu)
-    status_tbu = cek_status_tbu(z_tbu)
-    status_bbtb = cek_status_bbtb(z_bbtb)
+    if is_anomaly:
+        status_bbu = "Perlu Verifikasi Data"
+        status_tbu = "Perlu Verifikasi Data"
+        status_bbtb = "Perlu Verifikasi Data"
+    else:
+        status_bbu = cek_status_bbu(z_bbu)
+        status_tbu = cek_status_tbu(z_tbu)
+        status_bbtb = cek_status_bbtb(z_bbtb)
     saran = dapatkan_saran_tindakan(status_bbu, status_tbu, status_bbtb, z_bbu, z_tbu, z_bbtb, is_anomaly)
     chart_b64 = generate_chart(jk, umur, z_bbu, z_tbu, z_bbtb, status_bbu, status_tbu, status_bbtb)
 
@@ -487,86 +493,93 @@ def save_prediction():
         conn.close()
         return jsonify({'error': str(e)}), 500
 
-# ========== FUNGSI PEMBUAT DIAGRAM EVALUASI 3-PANEL ==========
-def generate_evaluation_chart(scatter_data, targets_r2, metrics, feat_names, feat_vals, outlier_data):
+# ========== FUNGSI PEMBUAT DIAGRAM EVALUASI 4-PANEL (GRID 2x2 JPIT) ==========
+def generate_evaluation_chart(eval_data):
     try:
-        fig, axes = plt.subplots(1, 3, figsize=(15, 4.5), dpi=150)
+        fig, axes = plt.subplots(2, 2, figsize=(14, 10.5), dpi=150)
         fig.patch.set_facecolor('white')
 
-        # ---- Panel A: Scatter Aktual vs Prediksi ----
-        ax_a = axes[0]
-        ax_a.set_title(
-            f"A. Scatter Aktual vs Prediksi (/evaluation, n=7.962)\n"
-            f"Mean R² = {metrics['mean_r2']:.4f} | RMSE = {metrics['rmse']:.4f} | MAE = {metrics['mae']:.4f}",
-            fontsize=9.5, fontweight='bold', color='#0f2d59', pad=8
-        )
-        colors_a = {
-            'BB/U (WAZ)': '#4a90e2',
-            'TB/U (HAZ)': '#38b2ac',
-            'BB/TB (WHZ)': '#ed8936'
-        }
-        for name in ['BB/U (WAZ)', 'TB/U (HAZ)', 'BB/TB (WHZ)']:
-            if name in scatter_data:
-                d = scatter_data[name]
-                r2 = targets_r2.get(name, 0.95)
-                ax_a.scatter(
-                    d['actual'], d['predicted'],
-                    s=14, alpha=0.5,
-                    color=colors_a.get(name, '#4a90e2'),
-                    label=f"{name} - R²={r2:.3f}",
-                    edgecolors='none'
-                )
-
-        ax_a.plot([-4.5, 4.5], [-4.5, 4.5], color='#e53e3e', linestyle='--', linewidth=1.5, label='Garis Ideal (y = x)')
-        ax_a.set_xlabel('Z-Score Aktual (Clean Test Set)', fontsize=8.5, fontweight='bold', color='#2d3748')
-        ax_a.set_ylabel('Z-Score Prediksi (Hybrid Model)', fontsize=8.5, fontweight='bold', color='#2d3748')
-        ax_a.set_xlim(-4.5, 4.5)
-        ax_a.set_ylim(-4.5, 4.5)
-        ax_a.grid(True, linestyle=':', alpha=0.5)
-        ax_a.legend(fontsize=7.5, loc='upper left', framealpha=0.85)
-
-        # ---- Panel B: Feature Importance Analysis (MDI Bersih) ----
-        ax_b = axes[1]
-        ax_b.set_title(
-            "B. Feature Importance Analysis (MDI Data Bersih)\nModel Multi-Output Random Forest (100 Pohon)",
-            fontsize=9.5, fontweight='bold', color='#0f2d59', pad=8
-        )
-        sorted_pairs = sorted(zip(feat_names, feat_vals), key=lambda x: x[1])
-        r_names = [p[0] for p in sorted_pairs]
-        r_vals = [p[1] for p in sorted_pairs]
-        color_map_b = {
-            'Tinggi Badan (tb)': '#102a43',
-            'Berat Badan (bb)': '#1d70b8',
-            'Umur Bulan (umur)': '#0e7490',
-            'Jenis Kelamin (jk)': '#718096'
-        }
-        r_colors = [color_map_b.get(name, '#2b6cb0') for name in r_names]
-        bars_b = ax_b.barh(r_names, r_vals, color=r_colors, height=0.55)
-        ax_b.set_xlabel('Relative Importance Score (MDI)', fontsize=8.5, fontweight='bold', color='#2d3748')
-        ax_b.set_xlim(0, 0.45)
-        ax_b.grid(True, axis='x', linestyle=':', alpha=0.5)
-        for bar in bars_b:
+        # ---- Panel A: Perbandingan Rerata R2 Uji Terpisah (n = 7.962) ----
+        ax_a = axes[0, 0]
+        p_a = eval_data['panel_a']
+        models_a = p_a['models']
+        mean_r2_a = p_a['mean_r2']
+        y_pos_a = np.arange(len(models_a))
+        colors_a = ['#718096', '#4a5568', '#4299e1', '#3182ce', '#0f2d59', '#2b6cb0']
+        bars_a = ax_a.barh(y_pos_a, mean_r2_a, color=colors_a, height=0.55, edgecolor='black', linewidth=0.6)
+        ax_a.set_yticks(y_pos_a)
+        ax_a.set_yticklabels(models_a, fontsize=9, fontweight='bold', color='#1a202c')
+        ax_a.set_xlabel('Rerata Koefisien Determinasi (Mean R²)', fontsize=9, fontweight='bold', color='#2d3748')
+        ax_a.set_xlim(0, 1.14)
+        ax_a.set_title(f"{p_a['title']}\n{p_a['subtitle']}", fontsize=9.5, fontweight='bold', color='#0f2d59', pad=8)
+        ax_a.grid(True, axis='x', linestyle=':', alpha=0.5)
+        for bar in bars_a:
             w = bar.get_width()
-            ax_b.text(w + 0.010, bar.get_y() + bar.get_height() / 2, f'{w * 100:.1f}%', va='center', fontsize=8.5, fontweight='bold', color='#0f2d59')
+            ax_a.text(w + 0.015, bar.get_y() + bar.get_height() / 2, f'{w:.4f}', va='center', fontsize=8.5, fontweight='bold', color='#0f2d59')
 
-        # ---- Panel C: Bukti Distribusi Outlier di Database ----
-        ax_c = axes[2]
-        total_n = outlier_data.get('total', 40071)
-        ax_c.set_title(
-            f"C. Bukti Distribusi Outlier di Database (n={total_n:,})\nFilter Dua Lapis (Tersaring 263 Baris / 0,66%)",
-            fontsize=9.5, fontweight='bold', color='#0f2d59', pad=8
-        )
-        cats = ['Data Normal\n(|Z| ≤ 3.0)', 'Kasus Ekstrem\n(3 < |Z| ≤ 5)', 'Anomali Tersaring\n(|Z|>5 / Fisik)']
-        counts = outlier_data.get('counts', [34649, 5159, 263])
-        colors_c = ['#0f766e', '#d97706', '#b91c1c']
-        bars_c = ax_c.bar(cats, counts, color=colors_c, width=0.52)
+        # ---- Panel B: Bobot MDI Data Bersih vs Data Mentah ----
+        ax_b = axes[0, 1]
+        p_b = eval_data['panel_b']
+        feats_b = p_b['features']
+        clean_imp = p_b['clean_importances']
+        raw_imp = p_b['raw_importances']
+        y_pos_b = np.arange(len(feats_b))
+        bar_h = 0.35
+        bars_b1 = ax_b.barh(y_pos_b + bar_h / 2, clean_imp, height=bar_h, label='Data Bersih (n = 31.846)', color='#102a43', edgecolor='black', linewidth=0.5)
+        bars_b2 = ax_b.barh(y_pos_b - bar_h / 2, raw_imp, height=bar_h, label='Data Mentah (n = 40.071)', color='#a0aec0', edgecolor='black', linewidth=0.5)
+        ax_b.set_yticks(y_pos_b)
+        ax_b.set_yticklabels(feats_b, fontsize=9, fontweight='bold', color='#1a202c')
+        ax_b.set_xlabel('Relative Importance Score (MDI)', fontsize=9, fontweight='bold', color='#2d3748')
+        ax_b.set_xlim(0, 0.52)
+        ax_b.set_title(f"{p_b['title']}\n{p_b['subtitle']}", fontsize=9.5, fontweight='bold', color='#0f2d59', pad=8)
+        ax_b.legend(fontsize=8, loc='lower right', framealpha=0.9)
+        ax_b.grid(True, axis='x', linestyle=':', alpha=0.5)
+        for bar in bars_b1:
+            w = bar.get_width()
+            ax_b.text(w + 0.008, bar.get_y() + bar.get_height() / 2, f'{w * 100:.1f}%', va='center', fontsize=8, fontweight='bold', color='#102a43')
+        for bar in bars_b2:
+            w = bar.get_width()
+            ax_b.text(w + 0.008, bar.get_y() + bar.get_height() / 2, f'{w * 100:.1f}%', va='center', fontsize=8, color='#4a5568')
+
+        # ---- Panel C: Stratifikasi & Penyaringan Anomali (Skala Log) ----
+        ax_c = axes[1, 0]
+        p_c = eval_data['panel_c']
+        cats_c = ['Data Normal\n(|Z| ≤ 3,0)', 'Kasus Ekstrem\n(3,0 < |Z| ≤ 5,0)', 'Anomali Tersaring\n(|Z| > 5,0 / Fisik)']
+        counts_c = p_c['counts']
+        colors_c = p_c.get('colors', ['#0f766e', '#d97706', '#b91c1c'])
+        bars_c = ax_c.bar(cats_c, counts_c, color=colors_c, width=0.52, edgecolor='black', linewidth=0.6)
         ax_c.set_yscale('log')
-        ax_c.set_ylim(50, 100000)
-        ax_c.set_ylabel('Jumlah Data Anak (Skala Log)', fontsize=8.5, fontweight='bold', color='#2d3748')
+        ax_c.set_ylim(50, 160000)
+        ax_c.set_ylabel('Jumlah Data Anak (Skala Log)', fontsize=9, fontweight='bold', color='#2d3748')
+        ax_c.set_title(f"{p_c['title']}\n{p_c['subtitle']}", fontsize=9.5, fontweight='bold', color='#0f2d59', pad=8)
         ax_c.grid(True, axis='y', linestyle=':', alpha=0.5)
-        for bar in bars_c:
+        for bar, count, pct in zip(bars_c, counts_c, p_c['percentages']):
             h = bar.get_height()
-            ax_c.text(bar.get_x() + bar.get_width() / 2, h * 1.25, f'{h:,} baris', ha='center', va='bottom', fontsize=8.5, fontweight='bold', color='#0f2d59')
+            ax_c.text(bar.get_x() + bar.get_width() / 2, h * 1.25, f'{count:,} baris\n({pct})', ha='center', va='bottom', fontsize=8.5, fontweight='bold', color='#0f2d59')
+
+        # ---- Panel D: Perbandingan R2 per Indikator ----
+        ax_d = axes[1, 1]
+        p_d = eval_data['panel_d']
+        ind_d = p_d['indicators']
+        rf_r2 = p_d['rf_multi_r2']
+        hyb_r2 = p_d['hybrid_r2']
+        x_pos_d = np.arange(len(ind_d))
+        bar_w = 0.35
+        bars_d1 = ax_d.bar(x_pos_d - bar_w / 2, rf_r2, width=bar_w, label='Multi-Output RF Murni', color='#4a90e2', edgecolor='black', linewidth=0.5)
+        bars_d2 = ax_d.bar(x_pos_d + bar_w / 2, hyb_r2, width=bar_w, label='Hibrida WHO + Multi-Output RF', color='#102a43', edgecolor='black', linewidth=0.5)
+        ax_d.set_xticks(x_pos_d)
+        ax_d.set_xticklabels(ind_d, fontsize=9.5, fontweight='bold')
+        ax_d.set_ylabel('Koefisien Determinasi (R²)', fontsize=9, fontweight='bold', color='#2d3748')
+        ax_d.set_ylim(p_d.get('y_min', 0.945), p_d.get('y_max', 0.995))
+        ax_d.set_title(f"{p_d['title']}\n{p_d['subtitle']}", fontsize=9.5, fontweight='bold', color='#0f2d59', pad=8)
+        ax_d.legend(fontsize=8, loc='lower left', framealpha=0.9)
+        ax_d.grid(True, axis='y', linestyle=':', alpha=0.5)
+        for bar in bars_d1:
+            h = bar.get_height()
+            ax_d.text(bar.get_x() + bar.get_width() / 2, h + 0.001, f'{h:.4f}', ha='center', va='bottom', fontsize=8, fontweight='bold', color='#2b6cb0')
+        for bar in bars_d2:
+            h = bar.get_height()
+            ax_d.text(bar.get_x() + bar.get_width() / 2, h + 0.001, f'{h:.4f}', ha='center', va='bottom', fontsize=8, fontweight='bold', color='#102a43')
 
         plt.tight_layout()
         buf = io.BytesIO()
@@ -576,136 +589,29 @@ def generate_evaluation_chart(scatter_data, targets_r2, metrics, feat_names, fea
         plt.close(fig)
         return image_base64
     except Exception as e:
-        logging.error(f"Error generating evaluation figure: {e}")
+        logging.error(f"Error generating 4-panel evaluation figure: {e}")
         return None
 
 # ========== ENDPOINT EVALUASI ==========
 @app.route('/evaluation', methods=['GET'])
 def evaluation():
-    try:
-        # 1. Distribusi Outlier Database (n = 40.071 mentah, 39.808 bersih, 263 anomali tersaring)
-        total_n = 40071
-        norm_cnt, ekstrem_cnt, anomali_cnt = 34649, 5159, 263
-
-        outlier_distribution = {
-            'total': total_n,
-            'categories': ['Data Normal (|Z| ≤ 3.0)', 'Kasus Ekstrem (3 < |Z| ≤ 5)', 'Anomali Tersaring (|Z|>5 / Fisik)'],
-            'counts': [norm_cnt, ekstrem_cnt, anomali_cnt],
-            'labels': [f'{norm_cnt:,} baris', f'{ekstrem_cnt:,} baris', f'{anomali_cnt:,} baris'],
-            'colors': ['#0f766e', '#d97706', '#b91c1c']
-        }
-
-        # 2. Feature Importance MDI Data Bersih
-        feat_display_map = {
-            'Umur (bln)': 'Umur Bulan (umur)',
-            'Tinggi (cm)': 'Tinggi Badan (tb)',
-            'Berat (kg)': 'Berat Badan (bb)',
-            'JK': 'Jenis Kelamin (jk)'
-        }
-        color_map_b = {
-            'Umur Bulan (umur)': '#0e7490',
-            'Tinggi Badan (tb)': '#102a43',
-            'Berat Badan (bb)': '#1d70b8',
-            'Jenis Kelamin (jk)': '#718096'
-        }
-
-        if model is not None and hasattr(model, 'feature_importances_'):
-            raw_imp = model.feature_importances_
-            dyn_feats = [feat_display_map.get(f, f) for f in fitur_kolom]
-            dyn_imps = [round(float(v), 4) for v in raw_imp]
-            dyn_pcts = [f'{v * 100:.1f}%' for v in dyn_imps]
-            dyn_colors = [color_map_b.get(f, '#2b6cb0') for f in dyn_feats]
-        else:
-            dyn_feats = ['Umur Bulan (umur)', 'Tinggi Badan (tb)', 'Berat Badan (bb)', 'Jenis Kelamin (jk)']
-            dyn_imps = [0.3374, 0.3189, 0.3166, 0.0271]
-            dyn_pcts = ['33.7%', '31.9%', '31.7%', '2.7%']
-            dyn_colors = [color_map_b.get(f, '#2b6cb0') for f in dyn_feats]
-
-        feature_importance = {
-            'features': dyn_feats,
-            'importances': dyn_imps,
-            'percentages': dyn_pcts,
-            'colors': dyn_colors
-        }
-
-        # 3. Metrik Statistik Himpunan Uji Bersih Terpisah (n = 7.962)
-        target_labels = {
-            'Z-score BB/U': 'BB/U (WAZ)',
-            'Z-score TB/U': 'TB/U (HAZ)',
-            'Z-score BB/TB': 'BB/TB (WHZ)'
-        }
-        color_map_targets = {
-            'BB/U (WAZ)': '#4a90e2',
-            'TB/U (HAZ)': '#38b2ac',
-            'BB/TB (WHZ)': '#ed8936'
-        }
-
-        scatter_data = {}
-        r2_map = {}
-        if df_ml is not None and y_pred is not None:
-            from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error
-            y_all_true = df_ml[target_kolom].values.astype(float)
-            for i, col in enumerate(target_kolom):
-                lbl = target_labels.get(col, col)
-                r2_val = float(r2_score(y_all_true[:, i], y_pred[:, i]))
-                r2_map[lbl] = round(r2_val, 3)
-
-            mean_r2 = round(float(np.mean(list(r2_map.values()))), 4)
-            rmse = round(float(np.sqrt(mean_squared_error(y_all_true, y_pred))), 4)
-            mae = round(float(mean_absolute_error(y_all_true, y_pred)), 4)
-
-            # Sample 400 titik aktual vs prediksi
-            np.random.seed(42)
-            sample_size = min(400, len(df_ml))
-            sample_idx = np.random.choice(len(df_ml), size=sample_size, replace=False)
-            y_true_s = df_ml[target_kolom].iloc[sample_idx]
-            y_pred_s = y_pred[sample_idx]
-            for i, col in enumerate(target_kolom):
-                lbl = target_labels.get(col, col)
-                scatter_data[lbl] = {
-                    'actual': [round(float(v), 3) for v in y_true_s[col].tolist()],
-                    'predicted': [round(float(v), 3) for v in y_pred_s[:, i].tolist()]
-                }
-        else:
-            r2_map = {'BB/U (WAZ)': 0.964, 'TB/U (HAZ)': 0.975, 'BB/TB (WHZ)': 0.979}
-            mean_r2, rmse, mae = 0.9728, 0.1658, 0.0910
-            np.random.seed(42)
-            for lbl in ['BB/U (WAZ)', 'TB/U (HAZ)', 'BB/TB (WHZ)']:
-                acts = np.random.uniform(-4, 3.5, 120).tolist()
-                preds = [round(a + np.random.normal(0, 0.12), 3) for a in acts]
-                scatter_data[lbl] = {'actual': [round(a, 3) for a in acts], 'predicted': preds}
-
-        metrics = {
-            'mean_r2': mean_r2,
-            'rmse': rmse,
-            'mae': mae
-        }
-
-        targets_info = [
-            {
-                'name': lbl,
-                'key': col,
-                'r2': r2_map.get(lbl, 0.97),
-                'color': color_map_targets.get(lbl, '#4a90e2')
-            }
-            for col, lbl in target_labels.items()
-        ]
-
-        chart_image_b64 = generate_evaluation_chart(
-            scatter_data, r2_map, metrics,
-            feature_importance['features'], feature_importance['importances'],
-            outlier_distribution
-        )
-
+    metrics_path = os.path.join(BASE_DIR, 'evaluation_metrics.json')
+    if not os.path.exists(metrics_path):
         return jsonify({
-            'metrics': metrics,
-            'targets': ['BB/U (WAZ)', 'TB/U (HAZ)', 'BB/TB (WHZ)'],
-            'targets_info': targets_info,
-            'scatter': scatter_data,
-            'feature_importance': feature_importance,
-            'outlier_distribution': outlier_distribution,
+            'error': 'File evaluation_metrics.json tidak ditemukan. Silakan jalankan `python3 retrain.py` terlebih dahulu untuk melatih model dan menghitung metrik nyata.'
+        }), 503
+
+    try:
+        with open(metrics_path, 'r', encoding='utf-8') as f:
+            eval_data = json.load(f)
+
+        chart_image_b64 = generate_evaluation_chart(eval_data)
+
+        response_data = {
+            **eval_data,
             'chart_image': chart_image_b64
-        })
+        }
+        return jsonify(response_data)
     except Exception as e:
         logging.error(f"Evaluation error: {e}")
         return jsonify({'error': str(e)}), 500
