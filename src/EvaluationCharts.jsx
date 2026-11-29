@@ -232,15 +232,15 @@ const EvaluationCharts = () => {
             const det = panel_a.details?.[idx];
             if (det) {
               return [
-                `Mean R²: ${det.mean_r2.toFixed(4)}`,
-                `BB/U R²: ${det.r2_bbu.toFixed(4)}`,
-                `TB/U R²: ${det.r2_tbu.toFixed(4)}`,
-                `BB/TB R²: ${det.r2_bbtb.toFixed(4)}`,
-                `RMSE: ${det.rmse.toFixed(4)}`,
-                `MAE: ${det.mae.toFixed(4)}`,
+                `Mean R²: ${Number(det.mean_r2 || context.raw || 0).toFixed(4)}`,
+                `BB/U R²: ${Number(det.r2_bbu || 0).toFixed(4)}`,
+                `TB/U R²: ${Number(det.r2_tbu || 0).toFixed(4)}`,
+                `BB/TB R²: ${Number(det.r2_bbtb || 0).toFixed(4)}`,
+                `RMSE: ${Number(det.rmse || 0).toFixed(4)}`,
+                `MAE: ${Number(det.mae || 0).toFixed(4)}`,
               ];
             }
-            return `Mean R²: ${context.raw.toFixed(4)}`;
+            return `Mean R²: ${Number(context.raw || 0).toFixed(4)}`;
           },
         },
       },
