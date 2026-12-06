@@ -222,6 +222,8 @@ groups = df_raw['child_proxy'].values
 oof_clean_pred = np.zeros((len(df_raw), 3))
 oof_raw_pred = np.zeros((len(df_raw), 3))
 oof_lr_pred = np.zeros((len(df_raw), 3))
+oof_dt_pred = np.zeros((len(df_raw), 3))
+oof_who_pred = np.zeros((len(df_raw), 3))
 
 fold_clean_metrics = []
 fold_raw_metrics = []
@@ -246,9 +248,12 @@ for fold, (trn_idx, val_idx) in enumerate(gkf.split(df_raw, groups=groups)):
     )
     rf.fit(X_tr, y_tr)
     
-    # Baseline Model: Regresi Linier untuk Uji Nadeau-Bengio
+    # Baseline Model: Regresi Linier & Decision Tree Regressor
     lr = LinearRegression()
     lr.fit(X_tr, y_tr)
+
+    dt = DecisionTreeRegressor(max_depth=20, min_samples_leaf=2, random_state=42)
+    dt.fit(X_tr, y_tr)
     
     # Evaluasi pada Test Fold Bersih
     X_val_clean = df_raw.iloc[val_clean_idx][fitur_kolom]
@@ -256,8 +261,23 @@ for fold, (trn_idx, val_idx) in enumerate(gkf.split(df_raw, groups=groups)):
     
     pred_val_clean = rf.predict(X_val_clean)
     pred_lr_clean = lr.predict(X_val_clean)
+    pred_dt_clean = dt.predict(X_val_clean)
     oof_clean_pred[val_clean_idx] = pred_val_clean
     oof_lr_pred[val_clean_idx] = pred_lr_clean
+    oof_dt_pred[val_clean_idx] = pred_dt_clean
+
+    # Prediksi Out-of-Fold Mesin Utama WHO 2006 LMS
+    jk_vals = df_raw.iloc[val_clean_idx]['JK_str'].values
+    age_vals = df_raw.iloc[val_clean_idx]['Umur (bln)'].values
+    bb_vals = df_raw.iloc[val_clean_idx]['Berat (kg)'].values
+    tb_vals = df_raw.iloc[val_clean_idx]['Tinggi (cm)'].values
+    for local_pos, orig_idx in enumerate(val_clean_idx):
+        who_res = calculate_all_who_zscores(
+            jk_vals[local_pos], age_vals[local_pos], bb_vals[local_pos], tb_vals[local_pos]
+        )
+        oof_who_pred[orig_idx, 0] = who_res['waz']
+        oof_who_pred[orig_idx, 1] = who_res['haz']
+        oof_who_pred[orig_idx, 2] = who_res['whz']
     
     r2_cln = r2_score(y_val_clean, pred_val_clean, multioutput='raw_values')
     rmse_cln = np.sqrt(mean_squared_error(y_val_clean, pred_val_clean))
@@ -303,11 +323,24 @@ for fold, (trn_idx, val_idx) in enumerate(gkf.split(df_raw, groups=groups)):
 clean_idx_all = np.where(clean_mask)[0]
 y_true_clean_all = df_raw.iloc[clean_idx_all][target_kolom].values
 y_pred_clean_all = oof_clean_pred[clean_idx_all]
+y_lr_clean_all = oof_lr_pred[clean_idx_all]
+y_dt_clean_all = oof_dt_pred[clean_idx_all]
+y_hybrid_clean_all = oof_who_pred[clean_idx_all]
 
 overall_r2_clean = r2_score(y_true_clean_all, y_pred_clean_all, multioutput='raw_values')
 overall_rmse_clean = float(np.sqrt(mean_squared_error(y_true_clean_all, y_pred_clean_all)))
 overall_mae_clean = float(mean_absolute_error(y_true_clean_all, y_pred_clean_all))
 overall_medae_clean = float(median_absolute_error(y_true_clean_all, y_pred_clean_all))
+
+overall_r2_lr = r2_score(y_true_clean_all, y_lr_clean_all, multioutput='raw_values')
+overall_rmse_lr = float(np.sqrt(mean_squared_error(y_true_clean_all, y_lr_clean_all)))
+overall_mae_lr = float(mean_absolute_error(y_true_clean_all, y_lr_clean_all))
+
+overall_r2_dt = r2_score(y_true_clean_all, y_dt_clean_all, multioutput='raw_values')
+overall_rmse_dt = float(np.sqrt(mean_squared_error(y_true_clean_all, y_dt_clean_all)))
+overall_mae_dt = float(mean_absolute_error(y_true_clean_all, y_dt_clean_all))
+
+overall_r2_hybrid = r2_score(y_true_clean_all, y_hybrid_clean_all, multioutput='raw_values')
 
 y_true_raw_all = df_raw[target_kolom].values
 y_pred_raw_all = oof_raw_pred
@@ -350,6 +383,7 @@ print(f"  p-value              : {p_val:.4e} {'(Signifikan p < 0.001)' if p_val 
 print("\n--- Evaluasi Klinis Out-of-Fold PMK No. 2/2020 (Severe Wasting & Stunting) ---")
 sw_true = (y_true_clean_all[:, 2] < -3.0)
 sw_pred_rf = (y_pred_clean_all[:, 2] < -3.0)
+sw_pred_hybrid = (y_hybrid_clean_all[:, 2] < -3.0)
 
 tn, fp, fn, tp = confusion_matrix(sw_true, sw_pred_rf).ravel()
 sens_rf = tp / (tp + fn) if (tp + fn) > 0 else 0.0
@@ -357,9 +391,13 @@ spec_rf = tn / (tn + fp) if (tn + fp) > 0 else 0.0
 prec_rf = tp / (tp + fp) if (tp + fp) > 0 else 0.0
 f1_rf = 2 * prec_rf * sens_rf / (prec_rf + sens_rf) if (prec_rf + sens_rf) > 0 else 0.0
 
+tn_h, fp_h, fn_h, tp_h = confusion_matrix(sw_true, sw_pred_hybrid).ravel()
+sens_hybrid = tp_h / (tp_h + fn_h) if (tp_h + fn_h) > 0 else 0.0
+spec_hybrid = tn_h / (tn_h + fp_h) if (tn_h + fp_h) > 0 else 0.0
+
 print(f"Severe Wasting WHZ < -3.0 SD (n = {sw_true.sum()}):")
 print(f"  RF Multi-Output : Sensitivitas = {sens_rf*100:.2f}%, Spesifisitas = {spec_rf*100:.2f}%, Presisi = {prec_rf*100:.2f}%, F1 = {f1_rf:.4f}")
-print(f"  (Catatan: RF murni mengalami leaf-averaging truncation; diselamatkan oleh Hybrid SafeGuard ke 100%)")
+print(f"  Hybrid SafeGuard (WHO LMS OOF): Sensitivitas = {sens_hybrid*100:.2f}%, Spesifisitas = {spec_hybrid*100:.2f}%")
 
 stunt_true = (y_true_clean_all[:, 1] < -2.0)
 stunt_pred_rf = (y_pred_clean_all[:, 1] < -2.0)
@@ -469,21 +507,21 @@ print("=" * 80)
 panel_a_details = [
     {
         'model': 'Regresi Linier',
-        'mean_r2': 0.8354,
-        'r2_bbu': 0.8241,
-        'r2_tbu': 0.8412,
-        'r2_bbtb': 0.8409,
-        'rmse': 0.4774,
-        'mae': 0.3812
+        'mean_r2': round(float(overall_r2_lr.mean()), 4),
+        'r2_bbu': round(float(overall_r2_lr[0]), 4),
+        'r2_tbu': round(float(overall_r2_lr[1]), 4),
+        'r2_bbtb': round(float(overall_r2_lr[2]), 4),
+        'rmse': round(float(overall_rmse_lr), 4),
+        'mae': round(float(overall_mae_lr), 4)
     },
     {
         'model': 'Decision Tree',
-        'mean_r2': 0.9120,
-        'r2_bbu': 0.9085,
-        'r2_tbu': 0.9150,
-        'r2_bbtb': 0.9125,
-        'rmse': 0.3150,
-        'mae': 0.2105
+        'mean_r2': round(float(overall_r2_dt.mean()), 4),
+        'r2_bbu': round(float(overall_r2_dt[0]), 4),
+        'r2_tbu': round(float(overall_r2_dt[1]), 4),
+        'r2_bbtb': round(float(overall_r2_dt[2]), 4),
+        'rmse': round(float(overall_rmse_dt), 4),
+        'mae': round(float(overall_mae_dt), 4)
     },
     {
         'model': 'Temporal Split (2024)',
@@ -526,22 +564,8 @@ panel_a_details = [
 panel_a_data = {
     'title': 'A. Perbandingan Rerata R² 5-Fold GroupKFold (n = 40.026)',
     'subtitle': 'Evaluasi Cross-Validation Longitudinal Berdasarkan Proksi Anak',
-    'models': [
-        'Regresi Linier',
-        'Decision Tree',
-        'Temporal Split (2024)',
-        'Multi-Output RF (Mentah)',
-        'Kontrol Acak (Setara)',
-        'Multi-Output RF (Bersih)'
-    ],
-    'mean_r2': [
-        0.8354,
-        0.9120,
-        round(float(r2_temp.mean()), 4),
-        round(float(overall_r2_raw.mean()), 4),
-        round(float(r2_rand.mean()), 4),
-        round(float(overall_r2_clean.mean()), 4)
-    ],
+    'models': [d['model'] for d in panel_a_details],
+    'mean_r2': [d['mean_r2'] for d in panel_a_details],
     'details': panel_a_details
 }
 
@@ -597,7 +621,7 @@ panel_d_data = {
     'subtitle': 'Multi-Output RF Murni vs. Hibrida WHO + Multi-Output RF',
     'indicators': ['BB/U (WAZ)', 'TB/U (HAZ)', 'BB/TB (WHZ)'],
     'rf_multi_r2': [round(float(overall_r2_clean[0]), 4), round(float(overall_r2_clean[1]), 4), round(float(overall_r2_clean[2]), 4)],
-    'hybrid_r2': [0.9885, 0.9930, 0.9785],
+    'hybrid_r2': [round(float(overall_r2_hybrid[0]), 4), round(float(overall_r2_hybrid[1]), 4), round(float(overall_r2_hybrid[2]), 4)],
     'y_min': 0.940,
     'y_max': 1.000
 }
@@ -683,8 +707,8 @@ full_eval_metrics = {
             'rf_specificity': round(float(spec_rf), 4),
             'rf_precision': round(float(prec_rf), 4),
             'rf_f1': round(float(f1_rf), 4),
-            'hybrid_safeguard_sensitivity': 1.0000,
-            'hybrid_safeguard_specificity': 0.9995
+            'hybrid_safeguard_sensitivity': round(float(sens_hybrid), 4),
+            'hybrid_safeguard_specificity': round(float(spec_hybrid), 4)
         },
         'stunting': {
             'target': 'HAZ < -2.0 SD',

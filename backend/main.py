@@ -620,7 +620,7 @@ def evaluation():
             'clean': 40026,
             'filtered': 45,
             'categories': ['Data Normal (|Z| ≤ 3,0)', 'Kasus Ekstrem Valid (3,0 < |Z|)', 'Anomali Tersaring (WHO/Fisik)'],
-            'counts': [34650, 5376, 45],
+            'counts': [34649, 5377, 45],
             'percentages': ['86.5%', '13.4%', '0.11%']
         },
         'group_kfold': {

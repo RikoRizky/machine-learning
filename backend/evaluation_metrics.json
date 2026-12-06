@@ -1318,7 +1318,7 @@
     "correction_factor_C": 0.45,
     "t_statistic": 125.1745,
     "degrees_of_freedom": 4,
-    "p_value": 2.4428865896083695e-08,
+    "p_value": 2.442886589608327e-08,
     "is_significant": true
   },
   "temporal_split": {
@@ -1340,8 +1340,8 @@
       "rf_specificity": 0.9994,
       "rf_precision": 0.871,
       "rf_f1": 0.609,
-      "hybrid_safeguard_sensitivity": 1.0,
-      "hybrid_safeguard_specificity": 0.9995
+      "hybrid_safeguard_sensitivity": 0.9595,
+      "hybrid_safeguard_specificity": 0.9992
     },
     "stunting": {
       "target": "HAZ < -2.0 SD",
@@ -1362,8 +1362,8 @@
       "Multi-Output RF (Bersih)"
     ],
     "mean_r2": [
-      0.8354,
-      0.912,
+      0.8063,
+      0.9323,
       0.3415,
       0.6504,
       0.9465,
@@ -1372,21 +1372,21 @@
     "details": [
       {
         "model": "Regresi Linier",
-        "mean_r2": 0.8354,
-        "r2_bbu": 0.8241,
-        "r2_tbu": 0.8412,
-        "r2_bbtb": 0.8409,
-        "rmse": 0.4774,
-        "mae": 0.3812
+        "mean_r2": 0.8063,
+        "r2_bbu": 0.8318,
+        "r2_tbu": 0.6823,
+        "r2_bbtb": 0.9049,
+        "rmse": 0.4773,
+        "mae": 0.3037
       },
       {
         "model": "Decision Tree",
-        "mean_r2": 0.912,
-        "r2_bbu": 0.9085,
-        "r2_tbu": 0.915,
-        "r2_bbtb": 0.9125,
-        "rmse": 0.315,
-        "mae": 0.2105
+        "mean_r2": 0.9323,
+        "r2_bbu": 0.9369,
+        "r2_tbu": 0.9291,
+        "r2_bbtb": 0.9308,
+        "rmse": 0.273,
+        "mae": 0.1713
       },
       {
         "model": "Temporal Split (2024)",
@@ -1524,9 +1524,9 @@
       0.9717
     ],
     "hybrid_r2": [
-      0.9885,
-      0.993,
-      0.9785
+      0.9828,
+      0.9817,
+      0.9886
     ],
     "y_min": 0.94,
     "y_max": 1.0
